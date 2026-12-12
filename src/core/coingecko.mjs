@@ -111,16 +111,45 @@ export function normalizePool(raw, included = []) {
 }
 
 export async function getTrendingSolanaPools(env = {}) {
-  const res = await fetchOnchain(
-    "/networks/solana/trending_pools?include=base_token,quote_token&page=1",
-    env,
-    45_000
-  );
-  const included = res.included || [];
-  return {
-    source: res._source,
-    pools: (res.data || []).map((p) => normalizePool(p, included)),
-  };
+  try {
+    const res = await fetchOnchain(
+      "/networks/solana/trending_pools?include=base_token,quote_token&page=1",
+      env,
+      45_000
+    );
+    const included = res.included || [];
+    return {
+      source: res._source,
+      pools: (res.data || []).map((p) => normalizePool(p, included)),
+    };
+  } catch (err) {
+    // Fallback if Cloudflare shared edge IP hits GeckoTerminal 429
+    const ds = await fetchJson("https://api.dexscreener.com/latest/dex/tokens/So11111111111111111111111111111111111111112");
+    const pairs = (ds?.pairs || []).filter((p) => p.chainId === "solana" && Number(p.liquidity?.usd || 0) > 10_000).slice(0, 15);
+    if (!pairs.length) throw err;
+    return {
+      source: "dexscreener_edge_fallback",
+      pools: pairs.map((pair) => ({
+        id: `solana_${pair.pairAddress}`,
+        address: pair.pairAddress,
+        name: `${pair.baseToken?.symbol || "?"} / ${pair.quoteToken?.symbol || "?"}`,
+        dex: pair.dexId || "solana",
+        createdAt: pair.pairCreatedAt ? new Date(pair.pairCreatedAt).toISOString() : null,
+        basePriceUsd: Number(pair.priceUsd || 0),
+        quotePriceUsd: 0,
+        basePerQuote: Number(pair.priceNative || 0),
+        reserveUsd: Number(pair.liquidity?.usd || 0),
+        volume24hUsd: Number(pair.volume?.h24 || 0),
+        volume1hUsd: Number(pair.volume?.h1 || 0),
+        fdvUsd: Number(pair.fdv || 0),
+        priceChange24h: Number(pair.priceChange?.h24 || 0),
+        tx24h: pair.txns?.h24 || null,
+        baseToken: { address: pair.baseToken?.address || "", symbol: pair.baseToken?.symbol || "", name: pair.baseToken?.name || "", imageUrl: null },
+        quoteToken: { address: pair.quoteToken?.address || "", symbol: pair.quoteToken?.symbol || "", name: pair.quoteToken?.name || "", imageUrl: null },
+        sourceUrl: `https://www.geckoterminal.com/solana/pools/${pair.pairAddress}`,
+      })),
+    };
+  }
 }
 
 export async function searchSolanaPools(query, env = {}) {
