@@ -1,0 +1,22 @@
+{
+  "name": "solpulse-lp-planner",
+  "version": "1.0.0",
+  "description": "Solana LP Position Planner, Concentrated-Liquidity Backtester & Execution Risk Terminal powered by CoinGecko API & Solana RPC",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node tests/lpMath.test.mjs"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "defi",
+    "liquidity-pool",
+    "impermanent-loss",
+    "backtester",
+    "raydium",
+    "orca",
+    "meteora"
+  ],
+  "license": "MIT"
+}
