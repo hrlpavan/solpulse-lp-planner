@@ -551,10 +551,32 @@
       btn.disabled = true;
 
       try {
-        const res = await fetch(
+        let res = await fetch(
           `/api/plan?pool=${encodeURIComponent(poolAddr)}&positionUsd=${positionUsd}&rangeWidthPct=${rangeWidth}&timeframe=${timeframe}&limit=${limit}`
         );
-        const data = await res.json();
+        let data = await res.json();
+        if (!res.ok && String(data.error || "").includes("429")) {
+          // Edge IP hit GeckoTerminal 429: fetch OHLCV directly from visitor's browser IP and compute via POST
+          const gtRes = await fetch(
+            `https://api.geckoterminal.com/api/v2/networks/solana/pools/${encodeURIComponent(poolAddr)}/ohlcv/${timeframe}?aggregate=1&limit=${limit}&currency=usd`
+          );
+          if (gtRes.ok) {
+            const gtJson = await gtRes.json();
+            const rawList = gtJson?.data?.attributes?.ohlcv_list || [];
+            const candles = rawList
+              .map(([ts, open, high, low, close, volumeUsd]) => ({
+                ts: Number(ts), open: Number(open), high: Number(high), low: Number(low), close: Number(close), volumeUsd: Number(volumeUsd || 0),
+              }))
+              .filter((c) => Number.isFinite(c.close) && c.close > 0)
+              .sort((a, b) => a.ts - b.ts);
+            res = await fetch("/api/plan", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ poolAddress: poolAddr, positionUsd, rangeWidthPct: rangeWidth, timeframe, limit, candles }),
+            });
+            data = await res.json();
+          }
+        }
         if (!res.ok) throw new Error(data.error || "Simulation failed");
 
         const { pool, onchain, links, backtest, strategyPresets, poolComparisons, source } = data;

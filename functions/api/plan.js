@@ -30,3 +30,30 @@ export async function onRequestGet(context) {
     });
   }
 }
+
+export async function onRequestPost(context) {
+  try {
+    const body = await context.request.json();
+    const data = await planPool(
+      {
+        poolAddress: body.poolAddress,
+        positionUsd: Number(body.positionUsd || 1000),
+        rangeWidthPct: Number(body.rangeWidthPct ?? 20),
+        timeframe: body.timeframe || "hour",
+        limit: Number(body.limit || 168),
+        customFeeBps: body.feeBps ?? null,
+        providedCandles: body.candles || null,
+      },
+      context.env || {}
+    );
+    return new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 400,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
+}

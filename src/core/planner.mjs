@@ -51,6 +51,7 @@ export async function planPool({
   timeframe = "hour",
   limit = 168,
   customFeeBps = null,
+  providedCandles = null,
 } = {}, env = {}) {
   if (!poolAddress || !poolAddress.trim()) {
     throw new Error("poolAddress is required.");
@@ -60,7 +61,9 @@ export async function planPool({
   const feeTier = resolveFeeTier(pool.dex, customFeeBps);
 
   const [ohlcvRes, tradesRes, siblingRes, onchain] = await Promise.all([
-    getPoolOhlcv(pool.address, timeframe, limit, env),
+    Array.isArray(providedCandles) && providedCandles.length >= 2
+      ? Promise.resolve({ candles: providedCandles })
+      : getPoolOhlcv(pool.address, timeframe, limit, env),
     getPoolTrades(pool.address, env).catch(() => ({ trades: [] })),
     pool.baseToken?.address
       ? getTokenTopPools(pool.baseToken.address, env).catch(() => ({ pools: [] }))
