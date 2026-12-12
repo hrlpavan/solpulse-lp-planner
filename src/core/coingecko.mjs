@@ -18,18 +18,25 @@ function setCached(key, value, ttlMs = 30_000) {
   return value;
 }
 
-async function fetchJson(url, headers = {}) {
-  const res = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-      ...headers,
-    },
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`HTTP ${res.status} from ${url}: ${text.slice(0, 180)}`);
+async function fetchJson(url, headers = {}, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "SolPulse-LP-Planner/1.0",
+        ...headers,
+      },
+    });
+    if (res.status === 429 && attempt < retries) {
+      await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+      continue;
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status} from ${url}: ${text.slice(0, 180)}`);
+    }
+    return res.json();
   }
-  return res.json();
 }
 
 async function fetchOnchain(path, env = {}, ttlMs = 30_000) {
