@@ -48,3 +48,6 @@ SolPulse uses CoinGecko's Solana onchain endpoints (supporting both `COINGECKO_P
 
 ## Cloudflare Pages Deployment
 This project includes `functions/api/pools.js`, `functions/api/plan.js`, and `functions/api/wallet.js` for zero-config Cloudflare Pages deployment (`Build output directory: public`).
+
+## Screenshots
+![SolPulse LP Planner](assets/01-lp-planner.png)
