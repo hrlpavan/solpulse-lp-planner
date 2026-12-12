@@ -139,15 +139,44 @@ export async function searchSolanaPools(query, env = {}) {
 
 export async function getSolanaPool(poolAddress, env = {}) {
   const addr = encodeURIComponent(poolAddress.trim());
-  const res = await fetchOnchain(
-    `/networks/solana/pools/${addr}?include=base_token,quote_token`,
-    env,
-    30_000
-  );
-  return {
-    source: res._source,
-    pool: normalizePool(res.data, res.included || []),
-  };
+  try {
+    const res = await fetchOnchain(
+      `/networks/solana/pools/${addr}?include=base_token,quote_token`,
+      env,
+      30_000
+    );
+    return {
+      source: res._source,
+      pool: normalizePool(res.data, res.included || []),
+    };
+  } catch (err) {
+    // Graceful fallback if Cloudflare shared edge IP hits GeckoTerminal 429
+    const ds = await fetchJson(`https://api.dexscreener.com/latest/dex/pairs/solana/${addr}`);
+    const pair = ds?.pair || ds?.pairs?.[0];
+    if (!pair) throw err;
+    return {
+      source: "dexscreener_edge_fallback",
+      pool: {
+        id: `solana_${pair.pairAddress}`,
+        address: pair.pairAddress,
+        name: `${pair.baseToken?.symbol || "?"} / ${pair.quoteToken?.symbol || "?"}`,
+        dex: pair.dexId || "solana",
+        createdAt: pair.pairCreatedAt ? new Date(pair.pairCreatedAt).toISOString() : null,
+        basePriceUsd: Number(pair.priceUsd || 0),
+        quotePriceUsd: 0,
+        basePerQuote: Number(pair.priceNative || 0),
+        reserveUsd: Number(pair.liquidity?.usd || 0),
+        volume24hUsd: Number(pair.volume?.h24 || 0),
+        volume1hUsd: Number(pair.volume?.h1 || 0),
+        fdvUsd: Number(pair.fdv || 0),
+        priceChange24h: Number(pair.priceChange?.h24 || 0),
+        tx24h: pair.txns?.h24 || null,
+        baseToken: { address: pair.baseToken?.address || "", symbol: pair.baseToken?.symbol || "", name: pair.baseToken?.name || "", imageUrl: null },
+        quoteToken: { address: pair.quoteToken?.address || "", symbol: pair.quoteToken?.symbol || "", name: pair.quoteToken?.name || "", imageUrl: null },
+        sourceUrl: `https://www.geckoterminal.com/solana/pools/${pair.pairAddress}`,
+      },
+    };
+  }
 }
 
 export async function getTokenTopPools(tokenAddress, env = {}) {
